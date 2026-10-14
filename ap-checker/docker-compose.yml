@@ -1,0 +1,25 @@
+# Same file runs on Docker Desktop for Mac and for Windows.
+#   docker compose up -d --build      → http://localhost:8080
+services:
+  app:
+    build: .
+    image: ap-checker:latest
+    container_name: ap-checker
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data                    # SQLite results — copy this folder to move machines
+      - ./projects:/srv/projects        # one folder per project — edit project.json without rebuilding
+
+  iperf3:
+    image: ap-checker:latest
+    container_name: ap-checker-iperf3
+    restart: unless-stopped
+    depends_on: [app]
+    command: ["iperf3", "-s", "-p", "5201"]
+    healthcheck:
+      disable: true                     # image healthcheck is for the web app
+    ports:
+      - "5201:5201"

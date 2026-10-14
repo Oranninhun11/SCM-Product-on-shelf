@@ -1,0 +1,8 @@
+.venv/
+.pytest_cache/
+__pycache__/
+.env
+data/*.sqlite
+projects/*/project.json.bak
+data/*.sqlite.bak-*
+.DS_Store

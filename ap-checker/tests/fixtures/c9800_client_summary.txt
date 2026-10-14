@@ -1,0 +1,10 @@
+Number of Clients: 4
+
+MAC Address    AP Name                                        Type ID   State             Protocol Method     Role
+-------------------------------------------------------------------------------------------------------------------------
+0a1b.2c3d.4e01 SA-POC-OFFICE                                  WLAN 1    Run               11be(5) Dot1x      Local
+0a1b.2c3d.4e02 SA-POC-OFFICE                                  WLAN 1    Run               11ax(5) Dot1x      Local
+0a1b.2c3d.4e03 SA-POC-F1                                      WLAN 1    Run               11n(2.4) PSK       Local
+0a1b.2c3d.4e04 SA-POC-OFFICE                                  WLAN 1    Authenticating    11ax(5) Dot1x      Local
+
+Number of Excluded Clients: 0

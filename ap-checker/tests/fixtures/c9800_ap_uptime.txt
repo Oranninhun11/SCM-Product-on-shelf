@@ -1,0 +1,7 @@
+Number of APs: 3
+
+AP Name                          Ethernet MAC    Radio MAC       AP Up Time                                     Association Up Time
+---------------------------------------------------------------------------------------------------------------------------------------
+SA-POC-F1                        6c8d.7712.0a10  6c8d.7713.1b20  2 days 3 hours 4 minutes 5 seconds              2 days 2 hours 59 minutes 1 second
+SA-POC-OFFICE                    6c8d.7712.0b11  6c8d.7713.1c30  45 minutes 10 seconds                          44 minutes 2 seconds
+SA-POC-CR                        6c8d.7712.0c12  6c8d.7713.1d40  1 day 0 hour 0 minute 30 seconds               1 day 0 hour 0 minute 1 second

@@ -1,0 +1,233 @@
+{
+  "_source": "18_POC_Plan_FAC5_rev05.pptx S9 + S11 (6 Oct 2026) · 14_POC_Criteria_Equipment_rev01.xlsx — edit thresholds here if the customer changes them at sign-off",
+  "name": "Siam Aisin · POC Wi-Fi 7 + ISE",
+  "customer": "Siam Aisin",
+  "measure_window": {
+    "start": "2026-11-02",
+    "end": "2026-11-20"
+  },
+  "sites": [
+    {
+      "id": 1,
+      "name": "Office (ห้อง IT)",
+      "ap_model": "CW9176I",
+      "height": "~3 m"
+    },
+    {
+      "id": 2,
+      "name": "Clean Room",
+      "ap_model": "CW9176I",
+      "height": "~4.5 m"
+    },
+    {
+      "id": 3,
+      "name": "Factory-1",
+      "ap_model": "CW9176D1",
+      "height": "10–15 m"
+    }
+  ],
+  "phases": [
+    {
+      "id": "baseline",
+      "name": "ก่อน · AIR-AP2802E เดิม"
+    },
+    {
+      "id": "poc",
+      "name": "หลัง · AP POC (CW9176)"
+    }
+  ],
+  "aggregate_throughput": "median",
+  "criteria": [
+    {
+      "no": 1,
+      "type": "rssi_min",
+      "group": "ความครอบคลุม",
+      "title": "RSSI ที่ความสูง 1.2 m",
+      "target": "≥ −65 dBm",
+      "sites": [
+        1,
+        2,
+        3
+      ],
+      "min_dbm": -65
+    },
+    {
+      "no": 2,
+      "type": "snr_min",
+      "group": "ความครอบคลุม",
+      "title": "SNR",
+      "target": "≥ 25 dB",
+      "sites": [
+        1,
+        2,
+        3
+      ],
+      "min_db": 25
+    },
+    {
+      "no": 3,
+      "type": "radius",
+      "group": "ความครอบคลุม",
+      "title": "รัศมีที่ −65 dBm จาก AP สูง 10–15 m",
+      "target": "บันทึก (m)",
+      "sites": [
+        3
+      ],
+      "min_dbm": -65
+    },
+    {
+      "no": 4,
+      "type": "wall_loss",
+      "group": "ความครอบคลุม",
+      "title": "สัญญาณลดลงผ่านผนัง Clean Room",
+      "target": "บันทึก (dB)",
+      "sites": [
+        2
+      ]
+    },
+    {
+      "no": 5,
+      "type": "tput_min",
+      "group": "ประสิทธิภาพ",
+      "title": "Throughput ห่าง AP 10 m",
+      "target": "≥ 300 Mbps",
+      "sites": [
+        1,
+        2,
+        3
+      ],
+      "kind": "tput_10m",
+      "min_mbps": 300
+    },
+    {
+      "no": 6,
+      "type": "tput_min",
+      "group": "ประสิทธิภาพ",
+      "title": "Throughput ขอบเซลล์ (−65 dBm)",
+      "target": "≥ 100 Mbps",
+      "sites": [
+        1,
+        2,
+        3
+      ],
+      "kind": "tput_edge",
+      "min_mbps": 100
+    },
+    {
+      "no": 7,
+      "type": "clients_retry",
+      "group": "ประสิทธิภาพ",
+      "title": "ผู้ใช้พร้อมกันบน AP เดียว",
+      "target": "≥ 25 เครื่อง · retry ≤ 10%",
+      "sites": [
+        1
+      ],
+      "clients_min": 25,
+      "retry_max_pct": 10
+    },
+    {
+      "no": 8,
+      "type": "walk",
+      "group": "ใช้งานจริง",
+      "title": "Handheld scanner เดินใช้งานทั่วรัศมี AP",
+      "target": "ไม่หลุด ตลอดรอบเดินทดสอบ",
+      "sites": [
+        3
+      ],
+      "drop_gap_ms": 1000
+    },
+    {
+      "no": 9,
+      "type": "device_compat",
+      "group": "ใช้งานจริง",
+      "title": "อุปกรณ์เดิมเชื่อม SSID POC ได้",
+      "target": "ครบทุกรุ่น · security เดียวกับ prod",
+      "sites": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "no": 10,
+      "type": "stability",
+      "group": "ความเสถียร",
+      "title": "AP / controller ทำงานต่อเนื่อง",
+      "target": "ไม่ reboot / ไม่หลุด join",
+      "sites": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "no": 11,
+      "type": "compare",
+      "group": "ก่อน vs หลัง",
+      "title": "2802E vs AP ใหม่ จุดเดียวกัน",
+      "target": "เท่าหรือดีกว่า ข้อ 1 · 2 · 5 · 6",
+      "sites": [
+        1,
+        2,
+        3
+      ],
+      "refs": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "tolerance": {
+        "rssi_db": 0,
+        "snr_db": 0,
+        "tput_pct": 0
+      }
+    }
+  ],
+  "monitor": {
+    "type": "c9800",
+    "host": "",
+    "username": "",
+    "password_env": "C9800_PASSWORD",
+    "port": 22,
+    "interval_s": 60,
+    "_note": "ใส่ host/username ตอน pre-stage 19–23 ต.ค. · password อยู่ใน .env ตามชื่อใน password_env"
+  },
+  "ise_usecases": [
+    {
+      "no": 1,
+      "title": "802.1X แบบสาย",
+      "with": "switch เดิม 1 ตัว · พอร์ตทดสอบ · notebook",
+      "positive": "ได้ VLAN ตามกลุ่มใน AD",
+      "negative": "เครื่องที่ไม่ยืนยันตัวตน ไม่ได้ VLAN ภายใน"
+    },
+    {
+      "no": 2,
+      "title": "802.1X ไร้สาย",
+      "with": "SSID SA-POC ผ่าน C9800-L + CW9176I",
+      "positive": "เชื่อมได้ + VLAN ตามกลุ่ม AD",
+      "negative": "user / รหัสผิด เชื่อมไม่ได้"
+    },
+    {
+      "no": 3,
+      "title": "MAB",
+      "with": "printer หรือ scanner 1 เครื่อง",
+      "positive": "MAC ที่ลงทะเบียน ได้ VLAN ของตัวเอง",
+      "negative": "MAC ที่ไม่ลงทะเบียน ไม่ได้ VLAN ภายใน"
+    },
+    {
+      "no": 4,
+      "title": "Guest ลงทะเบียนเอง",
+      "with": "โทรศัพท์ 1 เครื่อง · SSID guest POC",
+      "positive": "ลงทะเบียนเอง · ออกได้แค่ internet · หมดอายุตรงเวลา",
+      "negative": "เข้าเครือข่ายภายในไม่ได้"
+    },
+    {
+      "no": 5,
+      "title": "Log + รายงาน",
+      "with": "ISE Live Log / reports",
+      "positive": "ใคร · เมื่อไหร่ · ช่องทางไหน · ผลอะไร",
+      "negative": "ทุกการปฏิเสธแสดงเหตุผล"
+    }
+  ]
+}

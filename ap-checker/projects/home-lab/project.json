@@ -1,0 +1,167 @@
+{
+  "_source": "ซ้อมที่บ้านก่อนลงหน้างานจริง — เกณฑ์ตัวเลขเดียวกับ siam-aisin-fac5 แต่ตัดข้อที่ทำที่บ้านไม่ได้ (25 client, ISE)",
+  "name": "Home Lab · ซ้อมเครื่องมือ POC",
+  "customer": "ที่บ้าน",
+  "measure_window": {
+    "start": "2026-10-08",
+    "end": "2026-10-15"
+  },
+  "sites": [
+    {
+      "id": 1,
+      "name": "ห้องที่มี AP",
+      "ap_model": "AP ที่ทดสอบ",
+      "height": "~2 m"
+    },
+    {
+      "id": 2,
+      "name": "ห้องข้าง ๆ (ผ่านผนัง)",
+      "ap_model": "AP ที่ทดสอบ",
+      "height": "~2 m"
+    }
+  ],
+  "phases": [
+    {
+      "id": "baseline",
+      "name": "ก่อน · router / AP เดิม"
+    },
+    {
+      "id": "poc",
+      "name": "หลัง · AP ที่ทดสอบ"
+    }
+  ],
+  "aggregate_throughput": "median",
+  "criteria": [
+    {
+      "no": 1,
+      "type": "rssi_min",
+      "group": "ความครอบคลุม",
+      "title": "RSSI ที่ความสูง 1.2 m",
+      "target": "≥ −65 dBm",
+      "sites": [
+        1,
+        2
+      ],
+      "min_dbm": -65
+    },
+    {
+      "no": 2,
+      "type": "snr_min",
+      "group": "ความครอบคลุม",
+      "title": "SNR",
+      "target": "≥ 25 dB",
+      "sites": [
+        1,
+        2
+      ],
+      "min_db": 25
+    },
+    {
+      "no": 3,
+      "type": "radius",
+      "group": "ความครอบคลุม",
+      "title": "รัศมีที่ −65 dBm",
+      "target": "บันทึก (m)",
+      "sites": [
+        1
+      ],
+      "min_dbm": -65
+    },
+    {
+      "no": 4,
+      "type": "wall_loss",
+      "group": "ความครอบคลุม",
+      "title": "สัญญาณลดลงผ่านผนัง",
+      "target": "บันทึก (dB)",
+      "sites": [
+        2
+      ]
+    },
+    {
+      "no": 5,
+      "type": "tput_min",
+      "group": "ประสิทธิภาพ",
+      "title": "Throughput ใกล้ AP",
+      "target": "≥ 300 Mbps",
+      "sites": [
+        1
+      ],
+      "kind": "tput_10m",
+      "min_mbps": 300
+    },
+    {
+      "no": 6,
+      "type": "tput_min",
+      "group": "ประสิทธิภาพ",
+      "title": "Throughput ขอบเซลล์ (−65 dBm)",
+      "target": "≥ 100 Mbps",
+      "sites": [
+        1,
+        2
+      ],
+      "kind": "tput_edge",
+      "min_mbps": 100
+    },
+    {
+      "no": 7,
+      "type": "walk",
+      "group": "ใช้งานจริง",
+      "title": "มือถือเดินทั่วบ้าน ไม่หลุด",
+      "target": "ไม่หลุด ตลอดรอบเดิน",
+      "sites": [
+        1
+      ],
+      "drop_gap_ms": 1000
+    },
+    {
+      "no": 8,
+      "type": "device_compat",
+      "group": "ใช้งานจริง",
+      "title": "อุปกรณ์ในบ้านเชื่อมได้",
+      "target": "ครบทุกรุ่น",
+      "sites": [
+        1
+      ]
+    },
+    {
+      "no": 9,
+      "type": "stability",
+      "group": "ความเสถียร",
+      "title": "AP ทำงานต่อเนื่อง (ping)",
+      "target": "ไม่หลุด",
+      "sites": [
+        1
+      ]
+    },
+    {
+      "no": 10,
+      "type": "compare",
+      "group": "ก่อน vs หลัง",
+      "title": "เดิม vs AP ใหม่",
+      "target": "เท่าหรือดีกว่า ข้อ 1 · 2 · 6",
+      "sites": [
+        1,
+        2
+      ],
+      "refs": [
+        1,
+        2,
+        6
+      ],
+      "tolerance": {
+        "rssi_db": 0,
+        "snr_db": 0,
+        "tput_pct": 0
+      }
+    }
+  ],
+  "monitor": {
+    "type": "ping",
+    "interval_s": 30,
+    "targets": {
+      "HOME-AP": "192.168.1.1"
+    },
+    "_note": "ใส่ IP ของ AP ที่จะทดสอบแทน 192.168.1.1 (= router บ้าน) ที่ ตั้งค่าโปรเจกต์ → Monitor AP แล้วกำหนด AP → จุด ที่หน้า Access Points"
+  },
+  "ise_usecases": []
+}
