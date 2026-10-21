@@ -4,6 +4,8 @@ Web platform สำหรับทดสอบ AP / POC Wi-Fi ตามเกณ
 **ภาพรวม · ทดสอบ · ผลตามเกณฑ์ · Access Points · ข้อมูลที่วัด · รายงาน · ตั้งค่าโปรเจกต์**
 กดทดสอบจากหน้าเว็บ เห็นสัญญาณสด ผลขึ้นตามเกณฑ์ทันที export Excel / พิมพ์ PDF ได้
 
+> **ทดสอบแบบกดปุ่มเดียวบน PC ลูกค้า (Windows):** ใช้ `apcheck/dist/APCheck.exe` — ไม่ต้อง Docker / Python · ดู [apcheck/README.md](apcheck/README.md)
+
 ## ส่วนประกอบ
 
 ```

@@ -6,3 +6,5 @@ data/*.sqlite
 projects/*/project.json.bak
 data/*.sqlite.bak-*
 .DS_Store
+
+apcheck/dist/

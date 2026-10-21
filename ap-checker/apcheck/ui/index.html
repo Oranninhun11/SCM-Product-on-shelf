@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APCheck</title>
+<style>
+:root{
+  --bg:#fafafa; --card:#fff; --fg:#09090b; --muted:#71717a; --border:#e4e4e7; --soft:#f4f4f5;
+  --primary:#1f2a4d; --orange:#f15a28;
+  --good:#16a34a; --good-bg:#dcfce7; --fair:#d97706; --fair-bg:#fef3c7; --poor:#dc2626; --poor-bg:#fee2e2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);
+  font:15px/1.5 "Segoe UI","Leelawadee UI","Tahoma",system-ui,-apple-system,sans-serif}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:600px;margin:0 auto;padding:16px 16px 48px}
+header{display:flex;align-items:center;gap:10px;padding:4px 0 16px}
+.logo{font-weight:700;font-size:20px;color:var(--primary);letter-spacing:-.3px}
+.logo b{color:var(--orange)}
+header .sp{flex:1}
+.btn{border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:8px;padding:7px 12px;font-size:14px}
+.btn:hover{background:var(--soft)}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-primary:hover{background:#2b3a66}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.wifi{display:flex;align-items:center;gap:14px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:26px}
+.bars i{display:block;width:6px;border-radius:2px;background:var(--border)}
+.bars i:nth-child(1){height:25%}.bars i:nth-child(2){height:50%}.bars i:nth-child(3){height:75%}.bars i:nth-child(4){height:100%}
+.bars.l1 i:nth-child(-n+1),.bars.l2 i:nth-child(-n+2),.bars.l3 i:nth-child(-n+3),.bars.l4 i:nth-child(-n+4){background:var(--primary)}
+.ssid{font-weight:600;font-size:17px}
+.alert{border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.alert-warn{background:var(--fair-bg);color:#92400e}
+.alert-err{background:var(--poor-bg);color:#991b1b}
+.alert .btn{margin-top:8px}
+input.in{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font:inherit;background:#fff}
+input.in:focus{outline:2px solid var(--primary);outline-offset:-1px}
+label.lb{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
+.stage{display:flex;flex-direction:column;align-items:center;padding:22px 0 26px}
+.go{width:190px;height:190px;border-radius:50%;border:0;background:var(--primary);color:#fff;
+  font-size:26px;font-weight:700;box-shadow:0 0 0 10px #1f2a4d14,0 10px 30px #1f2a4d33;transition:transform .15s}
+.go:hover{transform:scale(1.03)} .go:disabled{background:#a1a1aa;box-shadow:none;cursor:not-allowed;transform:none}
+.go small{display:block;font-size:13px;font-weight:400;opacity:.8;margin-top:2px}
+.gauge{position:relative;width:240px;height:200px}
+.gauge svg{width:240px;height:200px}
+.gauge .val{position:absolute;left:0;right:0;top:78px;text-align:center}
+.gauge .num{font-size:42px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.gauge .unit{color:var(--muted);font-size:14px}
+.phase{font-weight:600;margin-top:-8px}
+.steps{display:flex;justify-content:center;gap:6px;margin:14px 0 4px;flex-wrap:wrap}
+.step{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.step.on{background:var(--primary);color:#fff} .step.ok{background:var(--good-bg);color:var(--good)}
+.verdict{display:flex;align-items:center;gap:14px}
+.vbadge{font-size:22px;font-weight:700;padding:8px 18px;border-radius:12px}
+.g-good{background:var(--good-bg);color:var(--good)} .g-fair{background:var(--fair-bg);color:var(--fair)}
+.g-poor{background:var(--poor-bg);color:var(--poor)} .g-unknown{background:var(--soft);color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.tile{border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center}
+.tile .t{font-size:12px;color:var(--muted)} .tile .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .u{font-size:12px;color:var(--muted)}
+.tile .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.d-good{background:var(--good)}.d-fair{background:var(--fair)}.d-poor{background:var(--poor)}.d-unknown{background:#d4d4d8}
+@media (max-width:520px){.tiles{grid-template-columns:repeat(2,1fr)}}
+ul.adv{margin:12px 0 0;padding-left:20px} ul.adv li{margin:4px 0}
+details{margin-top:12px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--border)} th{color:var(--muted);font-weight:500}
+.kv td:first-child{color:var(--muted);width:42%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+dialog{border:1px solid var(--border);border-radius:14px;padding:20px;max-width:440px;width:calc(100% - 32px)}
+dialog::backdrop{background:#0006}
+.field{margin-bottom:12px}
+.ep-ip{font-size:28px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums}
+.hide{display:none!important}
+.hist-g{display:inline-block;width:10px;height:10px;border-radius:50%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">AP<b>Check</b></div>
+    <span class="muted small">ทดสอบ Wi-Fi</span>
+    <div class="sp"></div>
+    <button class="btn btn-ghost" id="bEndpoint" title="ใช้เครื่องนี้เป็นปลายทาง (เครื่องที่ต่อสาย LAN)">เครื่องปลายทาง</button>
+    <button class="btn btn-ghost" id="bSettings" title="ตั้งค่า">ตั้งค่า</button>
+  </header>
+
+  <!-- ===================== client view ===================== -->
+  <section id="client">
+    <div id="alert"></div>
+
+    <div class="card wifi" id="wifiCard">
+      <div class="bars" id="bars"><i></i><i></i><i></i><i></i></div>
+      <div style="flex:1;min-width:0">
+        <div class="ssid" id="ssid">กำลังอ่าน Wi-Fi…</div>
+        <div class="muted small" id="wifiSub"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="lb" for="loc">จุดที่ทดสอบ (ไม่บังคับ)</label>
+      <input class="in" id="loc" placeholder="เช่น ห้องประชุม 2, โต๊ะบัญชี ชั้น 3" maxlength="80">
+    </div>
+
+    <div class="stage">
+      <button class="go" id="go">เริ่มทดสอบ<small>ใช้เวลาประมาณ 30 วินาที</small></button>
+      <div class="gauge hide" id="gauge">
+        <svg viewBox="0 0 240 200" aria-hidden="true">
+          <path id="arcBg" fill="none" stroke="#e4e4e7" stroke-width="16" stroke-linecap="round"/>
+          <path id="arcFg" fill="none" stroke="#1f2a4d" stroke-width="16" stroke-linecap="round"/>
+        </svg>
+        <div class="val"><div class="num" id="num">0</div><div class="unit" id="unit"></div></div>
+      </div>
+      <div class="phase hide" id="phase"></div>
+      <div class="steps hide" id="steps">
+        <span class="step" data-p="wifi">สัญญาณ</span><span class="step" data-p="ping">ความหน่วง</span>
+        <span class="step" data-p="down">ดาวน์โหลด</span><span class="step" data-p="up">อัปโหลด</span>
+      </div>
+      <button class="btn btn-ghost small hide" id="cancel">ยกเลิก</button>
+    </div>
+
+    <div id="result" class="hide"></div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <b style="flex:1">ผลที่ผ่านมา</b>
+        <a class="btn small" href="/results.csv" download>ดาวน์โหลดผล (เปิดด้วย Excel)</a>
+      </div>
+      <div id="hist" class="muted small">ยังไม่มีผลทดสอบ</div>
+    </div>
+  </section>
+
+  <!-- ===================== endpoint view ===================== -->
+  <section id="endpoint" class="hide">
+    <div class="card" style="text-align:center">
+      <div class="muted">เครื่องนี้เป็น <b>เครื่องปลายทาง</b> แล้ว</div>
+      <div class="ep-ip" id="epIps"></div>
+      <div class="muted small" id="epHost"></div>
+      <p class="small">เปิด APCheck บนเครื่องที่ต่อ Wi-Fi แล้วกด <b>เริ่มทดสอบ</b> — จะหาเครื่องนี้เจอเอง<br>
+        ถ้าหาไม่เจอ (Wi-Fi อยู่คนละวง) ให้ใส่ IP ด้านบนที่ ตั้งค่า → เครื่องปลายทาง</p>
+      <button class="btn" id="bStop">เลิกเป็นเครื่องปลายทาง</button>
+    </div>
+    <div class="alert alert-warn" id="epWifi">เครื่องนี้ต่อ Wi-Fi อยู่ — เครื่องปลายทางควร<b>ต่อสาย LAN</b> และปิด Wi-Fi ไม่งั้นความเร็วที่วัดได้จะต่ำกว่าจริง</div>
+    <div class="alert alert-warn">ถ้า Windows ถามเรื่อง Firewall ให้กด <b>อนุญาต (Allow access)</b> · อย่าปิดหน้านี้ระหว่างทดสอบ</div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <h3 style="margin:0 0 14px">ตั้งค่า</h3>
+  <div class="field"><label class="lb">เครื่องปลายทาง (IP) — เว้นว่าง = หาเอง</label>
+    <input class="in" id="cServer" placeholder="เช่น 192.168.1.20"></div>
+  <details><summary>ส่งผลเข้า ap-checker (สำหรับทีม SCM)</summary>
+    <div class="field" style="margin-top:10px"><label class="lb">ap-checker URL</label>
+      <input class="in" id="cApp" placeholder="http://192.168.1.20:8080"></div>
+    <div class="row">
+      <div class="field" style="flex:2"><label class="lb">Project</label><input class="in" id="cProj" placeholder="siam-aisin-fac5"></div>
+      <div class="field" style="flex:1"><label class="lb">จุดที่</label><input class="in" id="cSite" type="number" min="1" value="1"></div>
+    </div>
+  </details>
+  <div class="row" style="justify-content:flex-end;margin-top:16px">
+    <button class="btn" id="cCancel">ยกเลิก</button><button class="btn btn-primary" id="cSave">บันทึก</button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const TH = {good:'ดี', fair:'พอใช้', poor:'ควรแก้', unknown:'ไม่ทราบ'};
+const PHASE = {wifi:'อ่านสัญญาณ Wi-Fi…', ping:'วัดความหน่วง', find:'ค้นหาเครื่องปลายทาง…', down:'ดาวน์โหลด', up:'อัปโหลด'};
+const ORDER = ['wifi','ping','down','up'];
+let S = null, shownReport = null;
+
+const api = (p, body) => fetch(p, body === undefined ? {} :
+  {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+  .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = v => v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(v ? 2 : 0);
+
+// ---------- gauge: 270° arc, speedtest-style non-linear scale
+const CX=120, CY=112, R=88, A0=135, SWEEP=270;
+function pt(a){ const r=a*Math.PI/180; return [CX+R*Math.cos(r), CY+R*Math.sin(r)]; }
+function arc(frac){
+  frac = Math.max(0.001, Math.min(1, frac));
+  const [x0,y0]=pt(A0), [x1,y1]=pt(A0+SWEEP*frac);
+  return `M${x0} ${y0} A${R} ${R} 0 ${SWEEP*frac>180?1:0} 1 ${x1} ${y1}`;
+}
+$('arcBg').setAttribute('d', arc(1));
+const SPEED_TICKS=[0,5,10,50,100,250,500,1000,2500];
+function speedFrac(v){
+  for (let i=1;i<SPEED_TICKS.length;i++) if (v<=SPEED_TICKS[i])
+    return (i-1+(v-SPEED_TICKS[i-1])/(SPEED_TICKS[i]-SPEED_TICKS[i-1]))/(SPEED_TICKS.length-1);
+  return 1;
+}
+let shown = 0;
+function setGauge(v, phase){
+  shown += (v - shown) * 0.35;                          // smooth the 250 ms steps
+  const ms = phase === 'ping';
+  $('arcFg').setAttribute('d', arc(ms ? Math.min(shown,100)/100 : speedFrac(shown)));
+  $('arcFg').setAttribute('stroke', phase === 'up' ? '#f15a28' : '#1f2a4d');
+  $('num').textContent = fmt(shown);
+  $('unit').textContent = ms ? 'ms' : (phase === 'down' || phase === 'up') ? 'Mbps' : '';
+}
+
+// ---------- render
+function signalLevel(rssi){ return !rssi ? 0 : rssi >= -60 ? 4 : rssi >= -67 ? 3 : rssi >= -74 ? 2 : 1; }
+
+function renderWifi(w){
+  const card = $('wifiCard'), alert = $('alert');
+  alert.innerHTML = '';
+  if (!w) return;
+  if (w.error_code === 'location') {
+    alert.innerHTML = `<div class="alert alert-warn"><b>ต้องเปิดสิทธิ์ตำแหน่ง (Location)</b><br>
+      Windows 11 ให้โปรแกรมอ่านข้อมูล Wi-Fi ได้เฉพาะเมื่อเปิด Location — เปิด "Location services" และ
+      "Let desktop apps access your location" แล้วกลับมาที่หน้านี้
+      <br><button class="btn" onclick="api('/api/open-location',{})">เปิดหน้าตั้งค่า Location</button></div>`;
+  } else if (w.error) {
+    alert.innerHTML = `<div class="alert alert-err">${esc(w.error)}</div>`;
+  }
+  $('bars').className = 'bars l' + signalLevel(w.rssi);
+  if (!w.connected) {
+    $('ssid').textContent = 'ยังไม่ได้เชื่อมต่อ Wi-Fi';
+    $('wifiSub').textContent = 'เชื่อม Wi-Fi ที่ต้องการทดสอบจากมุมขวาล่างของ Windows ก่อน';
+    return;
+  }
+  $('ssid').textContent = w.ssid || 'Wi-Fi (ระบบซ่อนชื่อเครือข่าย)';
+  const bits = [];
+  if (w.rssi) bits.push(`${w.rssi_estimated ? '≈' : ''}${w.rssi} dBm`);
+  if (w.band) bits.push(`${w.band} ช่อง ${w.channel}`);
+  if (w.phy) bits.push(w.phy);
+  $('wifiSub').textContent = bits.join(' · ');
+}
+
+function tile(title, value, unit, grade){
+  return `<div class="tile"><div class="t"><span class="dot d-${grade}"></span>${title}</div>
+    <div class="v">${value}</div><div class="u">${unit}</div></div>`;
+}
+
+function renderResult(r){
+  const g = r.grades, w = r.wifi, p = r.ping;
+  let mode = '';
+  if (r.mode === 'lan') mode = `วัดผ่าน Wi-Fi ถึงเครื่องปลายทาง <b>${esc(r.endpoint.name)}</b>`
+    + (r.endpoint.on_wifi ? ' <span style="color:var(--fair)">(เครื่องปลายทางต่อ Wi-Fi — ค่าอาจต่ำกว่าจริง)</span>' : '');
+  else if (r.mode === 'internet') mode = 'ไม่พบเครื่องปลายทาง — ความเร็วที่แสดงคือ <b>internet</b>';
+  else mode = 'วัดความเร็วไม่ได้';
+  $('result').innerHTML = `<div class="card">
+    <div class="verdict"><span class="vbadge g-${g.overall}">${TH[g.overall]}</span>
+      <div><div style="font-weight:600">${esc(r.location || 'ผลการทดสอบ')}</div>
+      <div class="muted small">${esc(r.time)}${w.ssid ? ' · ' + esc(w.ssid) : ''}</div></div></div>
+    <div class="tiles">
+      ${tile('สัญญาณ', w.rssi || '–', 'dBm', g.signal)}
+      ${tile('ความหน่วง', p && p.received ? fmt(p.avg_ms) : '–', p ? `ms · หลุด ${fmt(p.loss_pct)}%` : 'ms', Overall(g.latency, g.loss))}
+      ${tile('ดาวน์โหลด', r.down_mbps ? fmt(r.down_mbps) : '–', 'Mbps', g.speed)}
+      ${tile('อัปโหลด', r.up_mbps ? fmt(r.up_mbps) : '–', 'Mbps', 'unknown')}
+    </div>
+    <div class="small muted" style="margin-top:10px">${mode}</div>
+    ${r.speed_error ? `<div class="small" style="color:var(--fair);margin-top:4px">${esc(r.speed_error)}</div>` : ''}
+    <ul class="adv">${r.advice.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
+    ${r.uploaded ? `<div class="small muted">${esc(r.uploaded)}</div>` : ''}
+    <details><summary>รายละเอียดทางเทคนิค</summary><table class="kv">
+      <tr><td>AP (BSSID)</td><td>${esc(w.bssid)}</td></tr>
+      <tr><td>คลื่น / ช่อง</td><td>${esc(w.band)} · ช่อง ${w.channel || '–'} (${w.freq_mhz || '–'} MHz)</td></tr>
+      <tr><td>มาตรฐาน</td><td>${esc(w.phy)}</td></tr>
+      <tr><td>Link rate รับ / ส่ง</td><td>${w.rx_mbps || '–'} / ${w.tx_mbps || '–'} Mbps</td></tr>
+      ${w.noise ? `<tr><td>Noise / SNR</td><td>${w.noise} dBm / ${w.rssi - w.noise} dB</td></tr>` : ''}
+      <tr><td>AP อื่นในช่องเดียวกัน</td><td>${w.same_channel_aps}</td></tr>
+      <tr><td>Gateway</td><td>${p ? esc(p.target) : esc(r.ping_error)}</td></tr>
+      ${p ? `<tr><td>Ping ต่ำสุด / สูงสุด / jitter</td><td>${fmt(p.min_ms)} / ${fmt(p.max_ms)} / ${fmt(p.jitter_ms)} ms</td></tr>` : ''}
+    </table></details>
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" onclick="startTest()">ทดสอบอีกครั้ง</button></div>
+  </div>`;
+  $('result').classList.remove('hide');
+}
+function Overall(...gs){ const o=['unknown','good','fair','poor']; return gs.reduce((a,b)=>o.indexOf(b)>o.indexOf(a)?b:a,'unknown'); }
+
+async function loadHistory(){
+  const h = await api('/api/history').catch(() => null);
+  if (!h || !h.length) return;
+  $('hist').innerHTML = `<table><tr><th></th><th>เวลา</th><th>จุด</th><th>สัญญาณ</th><th>ดาวน์โหลด</th></tr>${
+    h.map(r => `<tr><td><span class="hist-g d-${esc(r.overall)}" title="${TH[r.overall]||''}"></span></td>
+      <td>${esc(r.time.slice(5,16))}</td><td>${esc(r.location)}</td><td>${esc(r.rssi_dbm)} dBm</td>
+      <td>${r.mode === 'none' ? '–' : esc(Math.round(+r.down_mbps)) + ' Mbps' + (r.mode === 'internet' ? ' (net)' : '')}</td></tr>`).join('')
+  }</table>`;
+}
+
+function render(){
+  if (!S) return;
+  const st = S.state, running = st.running;
+  $('client').classList.toggle('hide', S.server_on);
+  $('endpoint').classList.toggle('hide', !S.server_on);
+  if (S.server_on) {
+    $('epIps').textContent = S.ips.join('  ·  ');
+    $('epHost').textContent = 'ชื่อเครื่อง ' + S.host;
+    $('epWifi').classList.toggle('hide', !(S.wifi && S.wifi.connected));
+    return;
+  }
+  if (S.wifi) renderWifi(S.wifi);
+  $('go').classList.toggle('hide', running);
+  $('go').disabled = !(S.wifi && S.wifi.connected && !S.wifi.error);
+  for (const id of ['gauge','phase','steps','cancel']) $(id).classList.toggle('hide', !running);
+  if (running) {
+    $('result').classList.add('hide');
+    let label = PHASE[st.phase] || '';
+    if ((st.phase === 'down' || st.phase === 'up') && st.mode === 'internet') label += ' (internet)';
+    $('phase').textContent = label;
+    setGauge(st.live || 0, st.phase);
+    const cur = ORDER.indexOf(st.phase === 'find' ? 'down' : st.phase);
+    document.querySelectorAll('.step').forEach(el => {
+      const i = ORDER.indexOf(el.dataset.p);
+      el.className = 'step' + (i < cur ? ' ok' : i === cur ? ' on' : '');
+    });
+  }
+  if (st.phase === 'error' && !running) {
+    if (st.error_code !== 'cancelled')
+      $('alert').innerHTML = `<div class="alert alert-err">${esc(st.error)}</div>` + $('alert').innerHTML;
+  }
+  if (st.phase === 'done' && st.report && shownReport !== st.report.time) {
+    shownReport = st.report.time;
+    renderResult(st.report);
+    loadHistory();
+  }
+}
+
+async function poll(){
+  try { S = await api('/api/state'); render(); }
+  catch { $('ssid').textContent = 'โปรแกรมปิดไปแล้ว — ดับเบิลคลิก APCheck ใหม่'; }
+  setTimeout(poll, S && S.state.running ? 200 : 1000);
+}
+
+async function startTest(){
+  shown = 0; shownReport = null;
+  $('alert').innerHTML = '';
+  try { localStorage.setItem('apcheck.loc', $('loc').value); } catch {}
+  await api('/api/test', {location: $('loc').value.trim()}).catch(e => alert(e.message));
+  S && (S.state.running = true);
+}
+
+$('go').onclick = startTest;
+$('cancel').onclick = () => api('/api/cancel', {});
+$('bEndpoint').onclick = async () => {
+  try { await api('/api/server/start', {}); } catch (e) { $('alert').innerHTML = `<div class="alert alert-err">${esc(e.message)}</div>`; }
+};
+$('bStop').onclick = () => api('/api/server/stop', {});
+$('bSettings').onclick = () => {
+  const c = S ? S.config : {};
+  $('cServer').value = c.server || ''; $('cApp').value = c.app_url || '';
+  $('cProj').value = c.project || ''; $('cSite').value = c.site || 1;
+  $('dlg').showModal();
+};
+$('cCancel').onclick = () => $('dlg').close();
+$('cSave').onclick = async () => {
+  await api('/api/config', {server: $('cServer').value.trim(), app_url: $('cApp').value.trim(),
+    project: $('cProj').value.trim(), site: +$('cSite').value || 1}).catch(e => alert(e.message));
+  $('dlg').close();
+};
+try { $('loc').value = localStorage.getItem('apcheck.loc') || ''; } catch {}
+loadHistory();
+poll();
+</script>
+</body>
+</html>
