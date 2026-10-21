@@ -30,9 +30,8 @@ Stage: **built, verified on this Mac, running** (`docker compose ps` → `ap-che
 
 ## Facts established (measured, not assumed)
 - **Docker and the agent must be on different machines.** On the same machine iperf3 runs over loopback (1,442 Mbps, fake). The agent refuses both `localhost` and its own IP.
-- **macOS `system_profiler`:** 0.3–3 s per read, about 40% bogus `0 dBm`, with streaks up to about 17 s.
-  - The agent filters the bogus reads, so recorded values are fine.
-  - The live gauge on a Mac is choppy, so the field notebook should be Windows.
+- **macOS Wi-Fi reads (21 Oct 2026):** the agent uses CoreWLAN via ctypes, about 6 ms per read with no bogus `0 dBm`, so the live gauge updates every second. `system_profiler` (0.7–5 s per read, bogus `0 dBm`) is only the fallback. A Mac is now fine as the field notebook. SSID/BSSID stay hidden without Location.
+- **Speed endpoint on one Mac:** APCheck.exe in endpoint mode on a wired customer PC replaces `iperf3 -s`; the agent finds it by UDP broadcast.
 - **Windows `netsh`** gives no noise floor, so SNR comes from the survey tool.
 - **Docker Desktop port-forward** carries about 1.5 Gbps, which is enough for the 300 Mbps criterion.
 - **This MacBook is 802.11ax**, not Wi-Fi 7. It's fine for rehearsal, not for the real throughput test.

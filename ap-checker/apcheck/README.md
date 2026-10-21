@@ -1,6 +1,6 @@
 # APCheck — ทดสอบ Wi-Fi แบบกดปุ่มเดียว (Windows / Mac)
 
-วิธีใช้ฉบับลูกค้า: https://claude.ai/artifact/3ZxMBY9j6LVbYL3nWtoGJf
+วิธีใช้ฉบับลูกค้า: https://claude.ai/artifact/JTnDtgMBYchnaemyWhwhKc
 
 `dist/APCheck.exe` (Windows) · `dist/APCheck-mac.zip` (Mac universal) ไฟล์เดียว ไม่ต้องติดตั้ง ไม่ต้องใช้สิทธิ์ admin · ดับเบิลคลิก → เปิดหน้าเว็บในเครื่อง → กด **เริ่มทดสอบ** (~30 วินาที)
 
@@ -15,6 +15,7 @@
 ## เครื่องปลายทาง (วัดความเร็ว Wi-Fi จริง)
 exe ตัวเดียวกัน เปิดบน PC ที่**ต่อสาย LAN** → กด **เครื่องปลายทาง** (หรือ `APCheck.exe -server`) → Windows ถาม Firewall กด **Allow** (ต้องใช้ admin ครั้งแรก)
 เครื่อง Wi-Fi จะหาเจอเองด้วย UDP broadcast (พอร์ต 5203) · ถ้า Wi-Fi อยู่คนละ VLAN กับสาย broadcast ข้ามไม่ได้ → ใส่ IP ที่ ตั้งค่า
+agent ของ ap-checker ใช้เครื่องปลายทางนี้แทน `iperf3 -s` ได้ (หาเจอเองตอนรัน Docker + agent บน Mac เครื่องเดียว) · เปิดอยู่จะไม่ปิดตัวเองและกันเครื่อง sleep
 พอร์ต: TCP 5202 (ทดสอบ) · UDP 5203 (ค้นหา) · หน้าเว็บ 127.0.0.1:5280 (เฉพาะในเครื่อง)
 
 ## กันผลหลอก
@@ -41,6 +42,6 @@ APCHECK_ALLOW_SELF=1             # dev: ยอมให้ปลายทาง�
 ## ข้อจำกัด
 - 🟡 **ยังไม่ได้รันบน Windows จริง** — ส่วน wlanapi / ICMP / GetAdaptersAddresses ผ่าน `go vet` + unit test ของการถอด struct เท่านั้น
 - exe ไม่ได้ sign → SmartScreen ขึ้น "Windows protected your PC" → More info → Run anyway
-- เกณฑ์เกรดเป็นของ office ทั่วไป (สัญญาณ ≥ −65 ดี · ≥ −72 พอใช้ · ความเร็ว ≥ 100 ดี · ≥ 30 พอใช้) ไม่ใช่เกณฑ์ POC
+- เกณฑ์เกรดเป็นของ office ทั่วไป (สัญญาณ ≥ −65 ดี · ≥ −72 พอใช้ · ความเร็ว ≥ 100 ดี · ≥ 30 พอใช้ · ping หาย 0 ดี · 1/20 พอใช้) ไม่ใช่เกณฑ์ POC · ไม่มีเครื่องปลายทาง → ความเร็ว internet ไม่นับเข้าเกรดรวม
 - ping ละเอียดระดับ ms (ข้อจำกัด IcmpSendEcho) · Windows ไม่ให้ noise floor → ไม่มี SNR
 - Wi-Fi บนเครื่องจะ scan ทุกครั้งที่เริ่มทดสอบ (นับ AP ในช่องเดียวกัน)

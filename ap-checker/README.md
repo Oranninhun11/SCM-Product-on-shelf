@@ -29,7 +29,8 @@ Web platform สำหรับทดสอบ AP / POC Wi-Fi ตามเกณ
 **แบบ notebook เครื่องเดียว (Mac — แนะนำ):** ต้องมี Docker Desktop + Python 3 + `iperf3` (`brew install iperf3`)
 1. ถอดสาย LAN ต่อ Wi-Fi ของ AP ที่จะทดสอบ
 2. ดับเบิลคลิก `start_ap_checker.command` ในโฟลเดอร์นี้ → เปิด Docker + ตัววัด Wi-Fi + หน้าเว็บให้เอง (เปิดหน้าต่าง Terminal ทิ้งไว้ ปิด = หยุดวัด)
-3. Speed test: ใส่ IP เครื่องที่ต่อสาย LAN (รัน `iperf3 -s`) ที่ ตั้งค่าโปรเจกต์ → ทั่วไป
+3. Speed test: บน PC ที่ต่อสาย LAN เปิด `apcheck/dist/APCheck.exe` → กด **เครื่องปลายทาง** → agent หาเจอเอง (ไม่ต้องลง iperf3) · หรือใส่ IP เครื่องที่รัน `iperf3 -s` ที่ ตั้งค่าโปรเจกต์ → ทั่วไป
+4. ตัวเปิดสั่ง `caffeinate` ให้ Mac ไม่ sleep เองระหว่างวัด แต่ห้ามพับจอ
 
 **แบบ 2 เครื่อง:**
 
