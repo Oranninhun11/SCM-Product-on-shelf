@@ -22,5 +22,6 @@ curl -fs "$URL/api/health" >/dev/null || fail "AP Checker ไม่ตอบท�
 echo
 echo "AP Checker พร้อมแล้ว → $URL"
 echo "หน้าต่างนี้คือตัววัด Wi-Fi ของ Mac เครื่องนี้ — เปิดทิ้งไว้ระหว่างทดสอบ (ปิด = หยุดวัด)"
+echo "Mac จะไม่ sleep เองระหว่างนี้ (monitor AP ยังเก็บค่าต่อ) — แต่ห้ามพับจอ"
 echo
-exec python3 agent/poc_agent.py --app "$URL"
+exec caffeinate -is python3 agent/poc_agent.py --app "$URL"

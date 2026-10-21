@@ -2,10 +2,17 @@ from pathlib import Path
 
 import pytest
 
-from agent.poc_agent import parse_iperf3, parse_macos, parse_windows
+from agent.poc_agent import corewlan_link, parse_iperf3, parse_macos, parse_windows
 from app.parsers import detect_events, parse_ap_uptime, parse_client_summary, parse_ping
 
 FX = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def no_lan_broadcast(monkeypatch):
+    """Tests must never find a real APCheck on the office LAN; tests that want one patch it back."""
+    import agent.poc_agent as pa
+    monkeypatch.setattr(pa, "discover_apcheck", lambda: None)
 
 
 def read(name):
@@ -24,6 +31,18 @@ def test_macos_zero_dbm_glitch_is_rejected():
     # macOS returns "0 dBm" on ~half of reads (seen live 7 Oct) — must not become a data point
     txt = read("macos_system_profiler.txt").replace("Signal / Noise: -59 dBm", "Signal / Noise: 0 dBm", 1)
     assert parse_macos(txt).get("rssi") is None
+
+
+def test_corewlan_link_matches_system_profiler_shape():
+    # values read live via CoreWLAN on this Mac, 21 Oct 2026 (same link system_profiler showed)
+    w = corewlan_link(rssi=-61, noise=-90, tx=720.0, phy=6, channel=149, band=2, width=3)
+    assert w == {"phy": "802.11ax", "rssi_estimated": False, "rssi": -61.0, "noise": -90.0,
+                 "channel": 149, "band": "5 GHz", "width_mhz": 80, "tx_rate_mbps": 720.0}
+
+
+def test_corewlan_link_not_connected():
+    # rssi 0 = no association; must not become a data point, same as the "0 dBm" glitch
+    assert corewlan_link(rssi=0, noise=0, tx=0.0, phy=0, channel=0, band=0, width=0) == {}
 
 
 def test_sample_wifi_skips_invalid_reads(monkeypatch):
@@ -203,3 +222,73 @@ def test_iperf_job_that_fails_midway_reports_the_runs_it_saved(monkeypatch):
     ok, msg, ids = pa.run_job("http://x:8080", job, base)
     assert ok is False and ids == [41]
     assert "1/3" in msg and "unable to connect" in msg
+
+
+# ---------------------------------------------------------------- APCheck.exe as the speed endpoint
+
+def _fake_apcheck_server():
+    """Speaks APCheck's endpoint protocol: 'DOWN <ms>\\n' → stream bytes for <ms>, then close."""
+    import socket
+    import threading
+    import time as t
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+
+    def one(c):
+        with c:
+            ms = int(c.makefile().readline().split()[1])
+            end, buf = t.time() + ms / 1000, b"\0" * 65536
+            while t.time() < end:
+                c.sendall(buf)
+
+    def loop():
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=one, args=(c,), daemon=True).start()
+    threading.Thread(target=loop, daemon=True).start()
+    return srv
+
+
+def test_run_apcheck_measures_download_from_the_endpoint():
+    from agent.poc_agent import run_apcheck
+    srv = _fake_apcheck_server()
+    try:
+        mbps = run_apcheck(f"127.0.0.1:{srv.getsockname()[1]}", seconds=1.0, streams=2, warmup=0.2)
+    finally:
+        srv.close()
+    assert mbps > 10   # loopback: anything real is far above this
+
+
+def test_parse_apcheck_reply():
+    from agent.poc_agent import parse_apcheck_reply
+    assert parse_apcheck_reply(b"APCHECK! 5202 0 ACC-PC01") == (5202, False, "ACC-PC01")
+    assert parse_apcheck_reply(b"APCHECK! 5202 1 my laptop") == (5202, True, "my laptop")
+    assert parse_apcheck_reply(b"hello") is None
+
+
+def test_single_mac_speed_job_uses_discovered_apcheck(monkeypatch):
+    """One Mac runs Docker + agent: the app host is loopback, so a wired PC running APCheck.exe
+    (endpoint mode) is found by broadcast and measured instead of refusing the test."""
+    import argparse
+    import agent.poc_agent as pa
+
+    def loopback(a):
+        raise SystemExit("iperf3 server localhost คือเครื่องนี้เอง")
+    monkeypatch.setattr(pa, "iperf_server", loopback)
+    monkeypatch.setattr(pa, "discover_apcheck", lambda: ("192.168.1.50:5202", "ACC-PC01"))
+    monkeypatch.setattr(pa, "run_apcheck", lambda addr, seconds, streams, warmup=1.5: 456.0)
+    monkeypatch.setattr(pa, "sample_wifi", lambda n: {"rssi": -55.0})
+    posted = []
+    monkeypatch.setattr(pa, "post", lambda a, body: posted.append(body) or len(posted))
+    base = argparse.Namespace(port=5201, time=10, parallel=4, iperf3="iperf3", allow_local=False)
+    job = {"id": 1, "project": "home-lab", "test": "iperf",
+           "params": {"site": 1, "kind": "tput_10m", "repeat": 2, "samples": 1}}
+    ok, msg, ids = pa.run_job("http://localhost:8080", job, base)
+    assert ok, msg
+    assert ids == [1, 2] and posted[0]["tput_mbps"] == 456.0
+    assert posted[0]["extra"]["endpoint"] == "APCheck ACC-PC01 192.168.1.50:5202"
+    assert "ACC-PC01" in msg

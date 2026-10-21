@@ -100,9 +100,77 @@ def parse_windows(text: str) -> dict:
     return out
 
 
+_PHY = {1: "802.11a", 2: "802.11b", 3: "802.11g", 4: "802.11n", 5: "802.11ac", 6: "802.11ax", 7: "802.11be"}
+_BAND = {1: "2 GHz", 2: "5 GHz", 3: "6 GHz"}           # CWChannelBand
+_WIDTH = {1: 20, 2: 40, 3: 80, 4: 160, 5: 320}         # CWChannelWidth
+
+
+def corewlan_link(rssi, noise, tx, phy, channel, band, width) -> dict:
+    """CoreWLAN enums → the same keys parse_macos returns. SSID/BSSID need Location, so omitted."""
+    if rssi >= 0:
+        return {}
+    out = {"phy": _PHY.get(phy), "rssi_estimated": False, "rssi": float(rssi), "noise": float(noise),
+           "channel": channel, "band": _BAND.get(band)}
+    if width in _WIDTH:
+        out["width_mhz"] = _WIDTH[width]
+    out["tx_rate_mbps"] = float(tx)
+    return out
+
+
+_cw = None
+
+
+def _corewlan():
+    """CoreWLAN through the Objective-C runtime with ctypes (stdlib only). ~6 ms per read vs
+    0.7–5 s for system_profiler, and no bogus 0 dBm (measured on macOS 26.5, 21 Oct 2026)."""
+    global _cw
+    if _cw is None:
+        import ctypes
+        objc = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.A.dylib")
+        ctypes.cdll.LoadLibrary("/System/Library/Frameworks/CoreWLAN.framework/CoreWLAN")
+        objc.objc_getClass.restype = objc.sel_registerName.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.objc_autoreleasePoolPush.restype = ctypes.c_void_p
+        objc.objc_autoreleasePoolPop.argtypes = [ctypes.c_void_p]
+        addr = ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
+        send = {t: ctypes.CFUNCTYPE(t, ctypes.c_void_p, ctypes.c_void_p)(addr)
+                for t in (ctypes.c_void_p, ctypes.c_long, ctypes.c_double)}  # one prototype per return type
+
+        def call(obj, sel, t=ctypes.c_void_p):
+            return send[t](obj, objc.sel_registerName(sel.encode()))
+        _cw = (objc, call, objc.objc_getClass(b"CWWiFiClient"), ctypes.c_long, ctypes.c_double)
+    return _cw
+
+
+def read_macos_corewlan() -> dict | None:
+    """None = CoreWLAN unusable here (caller falls back to system_profiler); {} = not connected."""
+    try:
+        objc, call, cls, L, D = _corewlan()
+    except OSError:
+        return None
+    if not cls:
+        return None
+    pool = objc.objc_autoreleasePoolPush()
+    try:
+        w = call(call(cls, "sharedWiFiClient"), "interface")
+        if not w:
+            return {}
+        ch = call(w, "wlanChannel")
+        return corewlan_link(rssi=call(w, "rssiValue", L), noise=call(w, "noiseMeasurement", L),
+                             tx=call(w, "transmitRate", D), phy=call(w, "activePHYMode", L),
+                             channel=call(ch, "channelNumber", L) if ch else 0,
+                             band=call(ch, "channelBand", L) if ch else 0,
+                             width=call(ch, "channelWidth", L) if ch else 0)
+    finally:
+        objc.objc_autoreleasePoolPop(pool)
+
+
 def read_wifi() -> dict:
     system = platform.system()
     if system == "Darwin":
+        fast = read_macos_corewlan()
+        if fast is not None:
+            return fast
         txt = subprocess.run(["system_profiler", "SPAirPortDataType"], capture_output=True, text=True).stdout
         return parse_macos(txt)
     if system == "Windows":
@@ -150,6 +218,92 @@ def run_iperf3(server: str, port: int, seconds: int, parallel: int, reverse: boo
         return parse_iperf3(json.loads(p.stdout))
     except json.JSONDecodeError:
         raise RuntimeError((p.stderr or p.stdout).strip()[:300])
+
+
+# ---------------------------------------------------------------- APCheck.exe endpoint
+# The same one-file APCheck.exe the customer uses (apcheck/), started in "เครื่องปลายทาง" mode on a
+# wired PC, replaces `iperf3 -s`: nothing to install, and it answers a UDP broadcast so the agent
+# finds it by itself. Protocol (apcheck/speed.go): TCP "DOWN <ms>\n" → bytes for <ms>, then close.
+
+APCHECK_TCP, APCHECK_UDP = 5202, 5203
+
+
+def parse_apcheck_reply(b: bytes):
+    """b"APCHECK! <tcp_port> <on_wifi 0|1> <name>" → (port, on_wifi, name), else None."""
+    f = b.decode(errors="replace").split(" ", 3)
+    if len(f) != 4 or f[0] != "APCHECK!" or not f[1].isdigit():
+        return None
+    return int(f[1]), f[2] == "1", f[3]
+
+
+def discover_apcheck(timeout: float = 1.5):
+    """Broadcast for APCheck endpoints → ("ip:port", name) of the best one, or None.
+    A wired endpoint beats one on Wi-Fi; this machine itself never counts (loopback)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    s.settimeout(timeout)
+    try:
+        s.sendto(b"APCHECK?", ("255.255.255.255", APCHECK_UDP))
+        best, end = None, time.time() + timeout
+        while time.time() < end:
+            try:
+                data, (ip, _) = s.recvfrom(256)
+            except OSError:
+                break
+            r = parse_apcheck_reply(data)
+            if not r or is_local_path(ip, r[0]):
+                continue
+            if best is None or (best[2] and not r[1]):
+                best = (f"{ip}:{r[0]}", r[2], r[1])
+        return best[:2] if best else None
+    finally:
+        s.close()
+
+
+def apcheck_alive(host: str, timeout: float = 1.0) -> bool:
+    try:
+        socket.create_connection((host, APCHECK_TCP), timeout=timeout).close()
+        return True
+    except OSError:
+        return False
+
+
+def run_apcheck(addr: str, seconds: float, streams: int, warmup: float = 1.5) -> float:
+    """Downlink Mbps from an APCheck endpoint: `streams` TCP streams, the first `warmup` s
+    (slow-start) excluded — the same method APCheck itself uses."""
+    host, port = addr.rsplit(":", 1)
+    total, errors, lock = [0], [], threading.Lock()
+
+    def pull(c):
+        try:
+            c.settimeout(seconds + 10)
+            c.sendall(f"DOWN {int(seconds * 1000)}\n".encode())
+            while True:
+                n = len(c.recv(1 << 17))
+                if not n:
+                    return
+                with lock:
+                    total[0] += n
+        except OSError as e:
+            errors.append(e)
+        finally:
+            c.close()
+
+    conns = [socket.create_connection((host, int(port)), timeout=3) for _ in range(streams)]
+    threads = [threading.Thread(target=pull, args=(c,), daemon=True) for c in conns]
+    for t in threads:
+        t.start()
+    time.sleep(warmup)
+    with lock:
+        warm_bytes, warm_t = total[0], time.time()
+    for t in threads:
+        t.join()
+    if errors:
+        raise RuntimeError(f"APCheck {addr}: {errors[0]}")
+    secs = time.time() - warm_t
+    if secs < seconds / 4:
+        raise RuntimeError(f"APCheck {addr} ตัดการเชื่อมต่อเร็วผิดปกติ")
+    return (total[0] - warm_bytes) * 8 / secs / 1e6
 
 
 # ---------------------------------------------------------------- app client
@@ -201,7 +355,7 @@ def fmt(w: dict) -> str:
     est = " (est. from %)" if w.get("rssi_estimated") else ""
     snr = f" SNR {w['rssi'] - w['noise']:.0f} dB" if w.get("noise") is not None else ""
     return (f"RSSI {w.get('rssi')} dBm{est} · noise {w.get('noise')}{snr} · ch {w.get('channel')} "
-            f"{w.get('band')} · {w.get('phy')} · SSID {w.get('ssid')}")
+            f"{w.get('band')} · {w.get('phy')}" + (f" · SSID {w['ssid']}" if w.get("ssid") not in (None, "<redacted>") else ""))
 
 
 # ---------------------------------------------------------------- commands
@@ -224,24 +378,52 @@ class PartialRun(Exception):
         self.ids = ids
 
 
+def speed_target(a):
+    """("iperf3", server) as before; ("apcheck", (addr, name)) when the only iperf3 target would be
+    this machine itself (one Mac runs Docker + agent) and an APCheck endpoint answers."""
+    try:
+        return "iperf3", iperf_server(a)
+    except SystemExit as e:
+        if a.iperf_server or a.uplink:
+            raise
+        ep = discover_apcheck()
+        if not ep:
+            raise SystemExit("ยังไม่มีเครื่องปลายทางที่ต่อสาย LAN (เครื่องนี้เองใช้ไม่ได้ — loopback ไม่ผ่าน Wi-Fi) · "
+                             "ง่ายสุด: เปิด APCheck.exe บน PC ที่ต่อสาย → กด เครื่องปลายทาง แล้วกดทดสอบใหม่ "
+                             "(agent หาเจอเอง) · หรือใส่ IP เครื่องที่รัน iperf3 -s ที่ ตั้งค่าโปรเจกต์ → ทั่วไป → "
+                             "iperf3 server") from None
+        return "apcheck", ep
+
+
 def measure_iperf(a, on_run=print):
-    server = iperf_server(a)
+    tool, target = speed_target(a)
     ids, runs = [], []
     for n in range(1, a.repeat + 1):
         w = sample_wifi(a.samples)
         try:
-            mbps = run_iperf3(server, a.port, a.time, a.parallel, not a.uplink, a.iperf3)
+            if tool == "apcheck":
+                mbps = run_apcheck(target[0], a.time, a.parallel)
+            else:
+                mbps = run_iperf3(target, a.port, a.time, a.parallel, not a.uplink, a.iperf3)
         except Exception as e:
-            if not ids:
+            if not ids and tool == "iperf3" and not a.uplink and apcheck_alive(target):
+                # the IP in ตั้งค่า runs APCheck.exe, not iperf3 -s → use it
+                tool, target = "apcheck", (f"{target}:{APCHECK_TCP}", target)
+                mbps = run_apcheck(target[0], a.time, a.parallel)
+            elif not ids:
                 raise
-            raise PartialRun(f"บันทึกแล้ว {len(ids)}/{a.repeat} รอบ ({' / '.join(f'{m:.0f}' for m in runs)} Mbps) "
-                             f"แล้วรอบที่ {n} ล้มเหลว: {e}", ids)
-        ids.append(post(a, {"site": a.site, "phase": a.phase, "kind": a.kind, "label": a.label,
-                            "tput_mbps": round(mbps, 1), "distance_m": a.distance, "source": "agent",
-                            **wifi_fields(w)}))
+            else:
+                raise PartialRun(f"บันทึกแล้ว {len(ids)}/{a.repeat} รอบ ({' / '.join(f'{m:.0f}' for m in runs)} Mbps) "
+                                 f"แล้วรอบที่ {n} ล้มเหลว: {e}", ids)
+        body = {"site": a.site, "phase": a.phase, "kind": a.kind, "label": a.label,
+                "tput_mbps": round(mbps, 1), "distance_m": a.distance, "source": "agent", **wifi_fields(w)}
+        if tool == "apcheck":
+            body["extra"]["endpoint"] = f"APCheck {target[1]} {target[0]}"
+        ids.append(post(a, body))
         runs.append(mbps)
         on_run(f"  run {n}/{a.repeat}: {mbps:.0f} Mbps · {fmt(w)}")
-    return ids, f"{a.kind}: " + " / ".join(f"{m:.0f}" for m in runs) + f" Mbps · มัธยฐาน {median(runs):.0f}"
+    via = f" · ปลายทาง APCheck {target[1]}" if tool == "apcheck" else ""
+    return ids, f"{a.kind}: " + " / ".join(f"{m:.0f}" for m in runs) + f" Mbps · มัธยฐาน {median(runs):.0f}{via}"
 
 
 def measure_wall(a):
@@ -390,8 +572,8 @@ def cmd_connect(a):
     live = {"wifi": {}, "fresh": False}
 
     def reader():
-        """Read Wi-Fi back-to-back so the web gauge gets every good value macOS lets through
-        (system_profiler: 0.3–3 s per read, ~40 % bogus 0 dBm). Paused while a job samples."""
+        """Feed the web gauge ~2×/s. Only the system_profiler fallback (0.7–5 s per read, bogus
+        0 dBm) runs back-to-back. Paused while a job samples."""
         while True:
             if state["running"] is not None:
                 time.sleep(0.5)
@@ -404,8 +586,8 @@ def cmd_connect(a):
                 live.update(wifi=w, fresh=True)
             elif not live["fresh"]:
                 live["wifi"] = {k: v for k, v in w.items() if k not in ("rssi", "noise")}
-            if platform.system() == "Windows":
-                time.sleep(0.5)   # netsh is fast; no need to spin
+            if platform.system() == "Windows" or _cw:
+                time.sleep(0.5)   # netsh / CoreWLAN are fast; no need to spin
 
     threading.Thread(target=reader, daemon=True).start()
     offline = False

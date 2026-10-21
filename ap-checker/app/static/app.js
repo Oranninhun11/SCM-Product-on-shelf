@@ -451,7 +451,7 @@ function drawTestBody() {
     <div class="field"><label class="label">เวลาเดิน (วินาที)</label><input class="input" type="number" min="10" max="900" data-k="walkDur" value="${t.walkDur}"></div>`;
   const hint = { grid: "ยืนที่จุดวัด ถือ notebook สูงประมาณ 1.2 m แล้วกดเริ่ม — วัด 3 ครั้งเอาค่ากลาง",
     iperf: S.cfg.iperf_server ? `ยิงไปที่ iperf3 server ${esc(S.cfg.iperf_server)} ผ่าน AP · notebook Wi-Fi รุ่นไหนก็ได้ · ใช้เวลาประมาณ 15 วินาทีต่อรอบ`
-      : "ยังไม่ได้ตั้ง iperf3 server — ถ้าใช้ notebook เครื่องเดียว ให้ใส่ IP เครื่องที่ต่อสาย LAN ใน ตั้งค่าโปรเจกต์ → ทั่วไป ก่อน (ไม่งั้นข้อมูลวิ่งในเครื่องตัวเอง ไม่ผ่าน AP)",
+      : "ยังไม่ได้ตั้ง iperf3 server — ถ้าใช้ notebook เครื่องเดียว: เปิด APCheck.exe บน PC ที่ต่อสาย LAN แล้วกด เครื่องปลายทาง (agent หาเจอเอง ไม่ต้องลง iperf3) หรือใส่ IP เครื่องที่รัน iperf3 -s ใน ตั้งค่าโปรเจกต์ → ทั่วไป",
     wall: "วัดฝั่ง AP ก่อน แล้วไปอีกฝั่งของผนังที่ระยะเท่ากัน ใช้ชื่อคู่เดียวกัน",
     walk: "ระบบ ping อุปกรณ์ทุก 0.2 วินาที · ตั้ง IP คงที่ให้อุปกรณ์ก่อน · ขาดต่อเนื่องเกินเกณฑ์ = หลุด" }[t.test];
   const needsAgent = t.test !== "walk";
@@ -772,7 +772,7 @@ async function pageSettings(el, q) {
     <div><label class="label">เริ่มวัดผล</label>${inp("measure_window.start", E.measure_window.start, "date")}</div>
     <div><label class="label">จบวัดผล (ใช้ตัดสินความเสถียร)</label>${inp("measure_window.end", E.measure_window.end, "date")}</div>
     <div><label class="label">iperf3 server สำหรับ Speed test</label>${inp("iperf_server", E.iperf_server, "text", 'placeholder="IP เครื่องที่ต่อสาย LAN เช่น 192.168.1.10"')}
-      <div class="small muted" style="margin-top:4px">เครื่องนั้นต้องรัน <code>iperf3 -s</code> · เว้นว่าง = ใช้เครื่องที่รัน AP Checker (ได้เฉพาะแบบ 2 เครื่อง)</div></div></div>`;
+      <div class="small muted" style="margin-top:4px">เครื่องนั้นรัน <code>iperf3 -s</code> หรือ APCheck.exe โหมด เครื่องปลายทาง · เว้นว่าง = เครื่องที่รัน AP Checker (แบบ 2 เครื่อง) หรือหา APCheck ในวงเดียวกันเอง (แบบเครื่องเดียว)</div></div></div>`;
   if (tab === "sites") body = `<div class="scroll"><table class="t"><tr><th>#</th><th>ชื่อจุด</th><th>AP ที่ใช้</th><th>ความสูง</th><th></th></tr>
     ${E.sites.map((s, i) => `<tr><td class="b">${s.id}</td><td>${inp(`sites.${i}.name`, s.name)}</td><td>${inp(`sites.${i}.ap_model`, s.ap_model)}</td><td>${inp(`sites.${i}.height`, s.height)}</td>
       <td><button class="btn btn-ghost btn-sm" data-delsite="${i}" title="ลบจุด">${icon("trash-2")}</button></td></tr>`).join("")}</table></div>
