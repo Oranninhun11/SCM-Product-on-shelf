@@ -35,7 +35,7 @@ func band(v, good, fair float64, higherIsBetter bool) Grade {
 // Thresholds are for an office client, not a POC criterion — POC scoring stays in ap-checker.
 func GradeRSSI(dbm int) Grade       { return band(float64(dbm), -65, -72, true) }
 func GradeLatency(ms float64) Grade { return band(ms, 10, 30, false) }
-func GradeLoss(pct float64) Grade   { return band(pct, 0.5, 2, false) }
+func GradeLoss(pct float64) Grade   { return band(pct, 0.5, 5, false) } // 20 pings: 1 lost = Fair, 2+ = Poor
 func GradeSpeed(mbps float64) Grade { return band(mbps, 100, 30, true) }
 
 // Overall is the worst known grade; Unknown entries are skipped.

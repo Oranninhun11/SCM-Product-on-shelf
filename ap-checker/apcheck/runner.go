@@ -41,6 +41,7 @@ type App struct {
 	cancel context.CancelFunc
 
 	srvCancel context.CancelFunc
+	srvAwake  func()
 	srvError  string
 }
 
@@ -157,7 +158,7 @@ func (a *App) run(ctx context.Context, location string, cfg Config) {
 	r := &Report{Time: time.Now().Format("2006-01-02 15:04:05"), Location: location}
 
 	// 1 · Wi-Fi
-	TriggerScan()
+	scanDone := time.Now().Add(TriggerScan())
 	w := ReadWifi()
 	for i := 0; i < 3 && w.Connected && w.RSSI == 0 && w.Error == ""; i++ {
 		w = ReadWifi() // macOS sometimes reports a bogus 0 dBm; the parser drops it, so read again
@@ -175,7 +176,13 @@ func (a *App) run(ctx context.Context, location string, cfg Config) {
 	}
 	r.Wifi = w
 
-	// 2 · latency to gateway (gives the background scan time to finish)
+	// 2 · latency to gateway — only after the scan, which would show up as fake jitter / loss
+	select {
+	case <-ctx.Done():
+		a.fail("cancelled", "ยกเลิกการทดสอบ")
+		return
+	case <-time.After(time.Until(scanDone)):
+	}
 	a.set(func(s *State) { s.Phase = "ping"; s.Live = 0 })
 	gw, gwErr := Gateway()
 	routeTarget := gw
@@ -322,6 +329,7 @@ func (a *App) StartServer() error {
 	host, _ := os.Hostname()
 	ctx, cancel := context.WithCancel(context.Background())
 	a.srvCancel = cancel
+	a.srvAwake = KeepAwake()
 	srv := &SpeedServer{Name: host, OnWifi: HasWifiConnection}
 	go func() {
 		if err := srv.Serve(ctx, tl, ul); err != nil {
@@ -339,6 +347,7 @@ func (a *App) StopServer() {
 	if a.srvCancel != nil {
 		a.srvCancel()
 		a.srvCancel = nil
+		a.srvAwake()
 	}
 }
 

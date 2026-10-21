@@ -107,10 +107,12 @@ func main() {
 	})
 
 	// No console window on Windows → quit once the page has been closed for a while.
-	// 3 min, because Chrome throttles hidden tabs' timers to ~1/min.
+	// 3 min, because Chrome throttles hidden tabs' timers to ~1/min. Never while it is the
+	// endpoint: that PC sits unattended for the whole survey (Edge also sleeps idle tabs);
+	// running the exe again reopens this page to stop it.
 	go func() {
 		for range time.Tick(15 * time.Second) {
-			if time.Now().Unix()-lastSeen.Load() > 180 {
+			if !app.ServerOn() && time.Now().Unix()-lastSeen.Load() > 180 {
 				os.Exit(0)
 			}
 		}

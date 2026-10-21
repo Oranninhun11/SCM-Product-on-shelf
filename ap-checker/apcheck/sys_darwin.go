@@ -36,7 +36,7 @@ func ReadWifi() WifiInfo {
 	return parseMacProfiler(string(out))
 }
 
-func TriggerScan() {} // system_profiler lists neighbours from the system's own scan cache
+func TriggerScan() time.Duration { return 0 } // system_profiler lists neighbours from the system's own scan cache
 
 var (
 	wifiDevOnce sync.Once
@@ -105,3 +105,12 @@ func OpenLocationSettings() error {
 }
 
 func OpenBrowser(url string) error { return exec.Command("open", url).Start() }
+
+// KeepAwake stops the Mac idle-sleeping while it is the endpoint.
+func KeepAwake() (release func()) {
+	c := exec.Command("caffeinate", "-i", "-w", strconv.Itoa(os.Getpid()))
+	if c.Start() != nil {
+		return func() {}
+	}
+	return func() { c.Process.Kill(); c.Wait() }
+}

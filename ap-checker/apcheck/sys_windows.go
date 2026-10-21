@@ -11,6 +11,7 @@ import (
 	"math"
 	"net"
 	"os/exec"
+	"runtime"
 	"syscall"
 	"time"
 	"unsafe"
@@ -33,6 +34,8 @@ var (
 	pIcmpCreateFile  = iphlpapi.NewProc("IcmpCreateFile")
 	pIcmpCloseHandle = iphlpapi.NewProc("IcmpCloseHandle")
 	pIcmpSendEcho    = iphlpapi.NewProc("IcmpSendEcho")
+
+	pSetThreadExecutionState = syscall.NewLazyDLL("kernel32.dll").NewProc("SetThreadExecutionState")
 )
 
 const (
@@ -148,12 +151,19 @@ func ReadWifi() WifiInfo {
 	return w
 }
 
-// TriggerScan refreshes the BSS cache so the channel-neighbour count is current. Async; ~4 s.
-func TriggerScan() {
-	if s, err := openWlan(); err == nil {
-		pWlanScan.Call(s.h, uintptr(unsafe.Pointer(&s.guid[0])), 0, 0, 0)
-		s.close()
+// TriggerScan refreshes the BSS cache so the channel-neighbour count is current. It is async and
+// returns how long to wait: drivers must finish within 4 s, and while scanning the radio leaves
+// its channel, so a ping run during it measures our own scan, not the AP.
+func TriggerScan() time.Duration {
+	s, err := openWlan()
+	if err != nil {
+		return 0
 	}
+	defer s.close()
+	if r, _, _ := pWlanScan.Call(s.h, uintptr(unsafe.Pointer(&s.guid[0])), 0, 0, 0); r != 0 {
+		return 0
+	}
+	return 4 * time.Second
 }
 
 // HasWifiConnection: is any WLAN interface connected? Used to warn when the endpoint isn't wired.
@@ -237,4 +247,19 @@ func WifiIPs() []string {
 		return out
 	}
 	return nil
+}
+
+// KeepAwake stops the PC sleeping while it is the endpoint (the display may still turn off).
+// The request belongs to the calling OS thread, so it lives on one locked goroutine.
+func KeepAwake() (release func()) {
+	const esContinuous, esSystemRequired = 0x80000000, 0x00000001
+	stop := make(chan struct{})
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		pSetThreadExecutionState.Call(esContinuous | esSystemRequired)
+		<-stop
+		pSetThreadExecutionState.Call(esContinuous)
+	}()
+	return func() { close(stop) }
 }
