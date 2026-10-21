@@ -44,6 +44,24 @@ func TestFinalizeNoSpeed(t *testing.T) {
 	}
 }
 
+func TestFinalizeSlowInternetDoesNotBlameWifi(t *testing.T) {
+	r := &Report{Wifi: WifiInfo{Connected: true, RSSI: -55, Band: "5 GHz"},
+		Ping: &PingResult{AvgMs: 3}, Mode: "internet", DownMbps: 12}
+	r.finalize()
+	if r.Grades.Speed != Poor || r.Grades.Overall != Good {
+		t.Fatalf("slow ISP: speed tile Poor but Wi-Fi verdict Good, got %+v", r.Grades)
+	}
+}
+
+func TestAppendCSVLinkRateFallsBackToTx(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "r.csv")
+	appendCSV(p, &Report{Wifi: WifiInfo{Connected: true, TxMbps: 576}, Mode: "none"}) // macOS gives Tx only
+	rows, err := readHistory(p, 1)
+	if err != nil || len(rows) != 1 || rows[0]["link_mbps"] != "576" {
+		t.Fatalf("link_mbps: %v %v", rows, err)
+	}
+}
+
 func TestAppendCSVWritesBOMHeaderOnce(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "r.csv")
 	r := &Report{Time: "2026-10-20 10:00", Location: "ห้องประชุม 2", Wifi: WifiInfo{Connected: true, SSID: "SCM", RSSI: -60},

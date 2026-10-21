@@ -284,6 +284,9 @@ func uploadToChecker(cfg Config, r *Report) string {
 		"source": "apcheck", "extra": r}
 	if r.Wifi.RSSI != 0 {
 		body["rssi"] = r.Wifi.RSSI
+		if r.Wifi.Noise != 0 { // macOS only; ap-checker stores SNR as given, it doesn't derive it
+			body["noise"], body["snr"] = r.Wifi.Noise, r.Wifi.RSSI-r.Wifi.Noise
+		}
 	}
 	if r.Mode == "lan" {
 		body["tput_mbps"] = float64(int(r.DownMbps*10)) / 10
@@ -297,6 +300,13 @@ func uploadToChecker(cfg Config, r *Report) string {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
+		var e struct {
+			Detail any `json:"detail"` // a Thai string for 404 (project / point); a list for 422
+		}
+		json.NewDecoder(resp.Body).Decode(&e)
+		if s, ok := e.Detail.(string); ok && s != "" {
+			return fmt.Sprintf("ap-checker ไม่รับ: %s (ตั้งค่า → ส่งผลเข้า ap-checker)", s)
+		}
 		return fmt.Sprintf("ap-checker ไม่รับ (HTTP %d)", resp.StatusCode)
 	}
 	return "ส่งเข้า ap-checker แล้ว"

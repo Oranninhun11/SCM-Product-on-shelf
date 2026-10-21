@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -47,7 +48,11 @@ func (r *Report) finalize() {
 	if r.Mode != "none" && r.DownMbps > 0 {
 		g.Speed = GradeSpeed(r.DownMbps)
 	}
-	g.Overall = Overall(g.Signal, g.Latency, g.Loss, g.Speed)
+	speedForVerdict := g.Speed
+	if r.Mode == "internet" { // the ISP package, not the AP — a slow line must not fail the Wi-Fi
+		speedForVerdict = Unknown
+	}
+	g.Overall = Overall(g.Signal, g.Latency, g.Loss, speedForVerdict)
 	r.Grades = g
 	r.Advice = advise(r)
 }
@@ -114,7 +119,7 @@ func appendCSV(path string, r *Report) error {
 		ep = r.Endpoint.Name + " " + r.Endpoint.Addr
 	}
 	w.Write([]string{r.Time, r.Location, string(ov), r.Wifi.SSID, r.Wifi.BSSID, r.Wifi.Band, strconv.Itoa(r.Wifi.Channel),
-		strconv.Itoa(r.Wifi.RSSI), r.Wifi.Phy, strconv.Itoa(r.Wifi.RxMbps), strconv.Itoa(r.Wifi.SameChannelAPs),
+		strconv.Itoa(r.Wifi.RSSI), r.Wifi.Phy, strconv.Itoa(cmp.Or(r.Wifi.RxMbps, r.Wifi.TxMbps)), strconv.Itoa(r.Wifi.SameChannelAPs),
 		gw, avg, jit, loss, r.Mode, ep, f1(r.DownMbps), f1(r.UpMbps), strings.Join(r.Advice, " | ")})
 	w.Flush()
 	return w.Error()
